@@ -1164,7 +1164,15 @@ service cloud.firestore {
         // =========================================================
         // 1. CONSTANTS, SPORT POSITIONS & INITIAL DEMO STATE
         // =========================================================
-        const TODAY = "2026-11-25";
+        function getRealTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, "0");
+            const d = String(now.getDate()).padStart(2, "0");
+            return `${y}-${m}-${d}`;
+        }
+
+        let TODAY = getRealTodayStr();
         const STORAGE_KEY = "medical_conditioning_state_v2";
         const FIREBASE_CFG_KEY = "medical_conditioning_fb_cfg_v1";
 
@@ -1358,8 +1366,8 @@ service cloud.firestore {
         let activeTab = "dashboard";
         let selectedMenuDate = TODAY;
         let selectedCalendarDate = TODAY;
-        let calendarYear = 2026;
-        let calendarMonth = 10; // 0-indexed (10 = Nov)
+        let calendarYear = new Date().getFullYear();
+        let calendarMonth = new Date().getMonth(); // 0-indexed current month
         let chartRangeDays = 7;
         let conditionChartInstance = null;
         let batchMenuDrafts = [{ category: "リハビリ", title: "", sets: "", note: "" }];
@@ -3086,7 +3094,21 @@ service cloud.firestore {
         // =========================================================
         // 12. MASTER RENDER & BOOTSTRAP
         // =========================================================
+        function syncRealDateIfChanged() {
+            const latestToday = getRealTodayStr();
+            if (latestToday !== TODAY) {
+                const prevToday = TODAY;
+                TODAY = latestToday;
+                if (selectedMenuDate === prevToday) selectedMenuDate = TODAY;
+                if (selectedCalendarDate === prevToday) selectedCalendarDate = TODAY;
+                const now = new Date();
+                calendarYear = now.getFullYear();
+                calendarMonth = now.getMonth();
+            }
+        }
+
         function renderAll() {
+            syncRealDateIfChanged();
             if (!currentRole) return;
             renderHeader();
             renderDashboard();
@@ -3098,6 +3120,7 @@ service cloud.firestore {
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            syncRealDateIfChanged();
             if (EMBEDDED_INITIAL_STATE && Array.isArray(EMBEDDED_INITIAL_STATE.athletes)) {
                 mergeRemoteState(EMBEDDED_INITIAL_STATE);
             }
@@ -3106,6 +3129,12 @@ service cloud.firestore {
             loadConditionForDate(TODAY);
             renderBatchMenuRows();
             initFirebaseSync();
+            // Check every minute so date updates automatically even if kept open past midnight
+            setInterval(() => {
+                const before = TODAY;
+                syncRealDateIfChanged();
+                if (TODAY !== before) renderAll();
+            }, 60000);
         });
     </script>
 </body>
